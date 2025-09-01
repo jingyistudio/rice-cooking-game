@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rice Pattern – AVA Repeat (White UI, Dropdowns, Opaque-only Tint)</title>
+  <style>
+    :root{--bg:#ffffff;--panel:#ffffff;--muted:#e5e7eb;--text:#111827;--acc:#0ea5e9;--soft:#f7f8fa}
+    html,body{height:100%}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial,"Noto Sans";background:var(--bg);color:var(--text)}
+    .wrap{display:grid;grid-template-columns:420px 1fr;gap:16px;padding:16px;height:100vh;box-sizing:border-box}
+    .controls{background:var(--panel);border:1px solid var(--muted);border-radius:14px;padding:14px;box-shadow:0 6px 20px rgba(17,24,39,.06);max-height:calc(100vh - 32px);overflow:auto}
+    .preview{background:var(--panel);border:1px solid var(--muted);border-radius:14px;padding:14px;box-shadow:0 6px 20px rgba(17,24,39,.06);position:sticky;top:16px;height:calc(100vh - 32px);display:flex;flex-direction:column}
+    h1{font-size:18px;margin:0 0 8px;font-weight:700}
+    h2{font-size:14px;margin:16px 0 8px}
+    h3{font-size:13px;margin:0 0 6px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+    label{font-size:12px;display:block;margin-bottom:4px}
+    small.cn{display:block;opacity:.6;font-size:11px;margin-top:2px}
+    input[type=range],select,input[type=number],input[type=color]{width:100%;background:#fff;color:var(--text);border:1px solid var(--muted);border-radius:8px;padding:6px;box-sizing:border-box}
+    input[type=file]{width:100%;font-size:12px}
+    input[type=checkbox]{transform:translateY(1px)}
+    .btn{padding:10px 12px;background:#111827;color:#fff;border:1px solid #111827;border-radius:10px;cursor:pointer}
+    .btn.ghost{background:#fff;color:#111827;border:1px solid var(--muted)}
+    .btn.primary{background:var(--acc);border-color:var(--acc)}
+    .hint{opacity:.7;font-size:12px}
+    .pill{display:inline-flex;gap:6px;align-items:center;font-size:12px;background:var(--soft);border:1px solid var(--muted);padding:4px 8px;border-radius:999px}
+    details.layer{border:1px dashed var(--muted);border-radius:12px;padding:8px 12px;margin-bottom:12px;background:#fff}
+    details.layer>summary{cursor:pointer;font-weight:600;list-style:none}
+    details.layer[open]{box-shadow:0 4px 16px rgba(17,24,39,.06)}
+    details.layer summary::-webkit-details-marker{display:none}
+    canvas{flex:1;background:#fff;border:1px solid var(--muted);border-radius:12px;width:100%;height:auto;image-rendering:pixelated}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="controls" id="controls">
+    <h1>🍚 Rice Pattern — AVA Repeat</h1>
+    <div class="pill">🔲 Tile <strong id="tileLabel">512×512</strong></div>
+    <p class="hint">AVA-style seamless tiling. All sprites wrap on the lattice.（基于 AVA 的连续方式，元素在晶格上自动对缝）</p>
+
+    <h2>🔄 Repeat</h2>
+    <div class="row">
+      <div>
+        <label>Tile size（px）<small class="cn">基元尺寸</small></label>
+        <input id="tileSize" type="number" min="128" step="32" value="512" />
+      </div>
+      <div>
+        <label>Mode<small class="cn">连续方式</small></label>
+        <select id="repeatMode">
+          <option value="straight">Straight</option>
+          <option value="half-drop">Half-Drop</option>
+          <option value="half-brick">Half-Brick</option>
+          <option value="mirror">Mirror</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label><input type="checkbox" id="show3x3" checked/> 3×3 Preview <small class="cn">平铺预览</small></label>
+      </div>
+      <div>
+        <label>Preview scale <small class="cn">预览缩放</small></label>
+        <input id="previewScale" type="range" min="0.25" max="2" step="0.05" value="1" />
+      </div>
+    </div>
+
+    <h2>🥘 Staple & Ingredients（主食与食材）</h2>
+
+    <details class="layer" id="baseColorCard" open>
+      <summary>🎨 Base Color <small class="cn">底料颜色</small></summary>
+      <div class="row">
+        <div>
+          <label>🎨 Background Color <small class="cn">背景颜色</small></label>
+          <input type="color" id="baseColor" value="#ffffff" />
+        </div>
+        <div>
+          <label>👁️ Preview <small class="cn">预览</small></label>
+          <div style="width:100%; height:40px; border:1px solid var(--muted); border-radius:8px; background-color:#ffffff;" id="baseColorPreview"></div>
+        </div>
+      </div>
+    </details>
+
+    <details class="layer" id="stapleCard" open>
+      <summary>🍚 Staple (Rice) <small class="cn">主食/米饭</small></summary>
+      <div class="row" style="margin-top:8px;">
+        <div>
+          <label>📁 Upload image <small class="cn">上传图片</small></label>
+          <input type="file" accept="image/*" id="stapleImg" />
+        </div>
+        <div>
+          <label>🔢 Amount <small class="cn">数量</small></label>
+          <input type="range" id="stapleAmt" min="0" max="80" step="1" value="12" />
+        </div>
+      </div>
+      <div class="row3">
+        <div>
+          <label>🎨 Colour <small class="cn">颜色</small></label>
+          <input type="color" id="stapleColor" value="#dbe6ff" />
+        </div>
+        <div>
+          <label>💧 Opacity <small class="cn">不透明度</small></label>
+          <input type="range" id="stapleOpacity" min="0" max="1" step="0.01" value="0.9" />
+        </div>
+        <div>
+          <label>🌫️ Blur (px) <small class="cn">模糊</small></label>
+          <input type="range" id="stapleBlur" min="0" max="12" step="1" value="0" />
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label>📏 Scale <small class="cn">缩放</small></label>
+          <input type="range" id="stapleScale" min="0.1" max="3" step="0.05" value="1" />
+        </div>
+        <div>
+          <label>📊 Scale Variation <small class="cn">缩放变化</small></label>
+          <input type="range" id="stapleScaleVar" min="0" max="1" step="0.05" value="0.3" />
+        </div>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="stapleShuffle">🔄 Reseed <small class="cn">重排</small></button>
+        <label><input type="checkbox" id="stapleVisible" checked/> 👁️ Visible <small class="cn">可见</small></label>
+      </div>
+    </details>
+
+    <div id="ingredients"></div>
+
+    <h2>🔥 Finished（火候）</h2>
+    <div class="row">
+      <button class="btn ghost" data-heat="low">🔥 Low <small class="cn">小火</small></button>
+      <button class="btn ghost" data-heat="med">🔥 Medium <small class="cn">中火</small></button>
+      <button class="btn ghost" data-heat="high">🔥 High <small class="cn">大火</small></button>
+    </div>
+    <p class="hint">Heat applies a global look. Medium ≈ Multiply; High ≈ Overlay.（中火≈正片叠底；大火≈叠加）</p>
+
+    <h2>🎮 Game（小游戏）</h2>
+    <div class="row">
+      <button class="btn primary" id="gameStart">▶️ Start <small class="cn">开始</small></button>
+      <button class="btn" id="gameCook" disabled>🍳 Cook! <small class="cn">开锅</small></button>
+    </div>
+    <div id="gameInfo" class="hint" style="margin-top:6px;">按「开始」后，根据菜谱调节数量与火候，然后点「开锅」。</div>
+    <div class="row" style="margin-top:6px;">
+      <div>
+        <label>⏱️ Time <small id="gameTimer">--</small></label>
+      </div>
+      <div>
+        <label>⭐ Score <small id="gameScore">0</small></label>
+      </div>
+    </div>
+
+          <div class="row" style="margin-top:10px;">
+        <button class="btn primary" id="exportBtn">💾 Export PNG <small class="cn">导出</small></button>
+        <button class="btn" id="randomizeAll">🎲 Randomize <small class="cn">随机化</small></button>
+      </div>
+  </aside>
+
+  <section class="preview">
+    <h1 style="margin-bottom:10px;">👀 Preview</h1>
+    <canvas id="preview" width="1280" height="900"></canvas>
+    <p class="hint" style="margin-top:8px;">Canvas is fixed. Scrolling the left panel won't move it.（画布固定，左侧面板滚动互不影响）</p>
+  </section>
+</div>
+
+<script>
+(() =>{
+  const $ = s=>document.querySelector(s);
+  const $$ = s=>Array.from(document.querySelectorAll(s));
+  const ctx = $('#preview').getContext('2d');
+
+  // ---------- State ----------
+  const state = {
+    W:512, H:512, repeat:'straight', show3x3:true, heat:'low',
+    baseColor: '#ffffff',
+    staple: makeLayer('Staple'),
+    ingredients: [makeLayer('Ingredient A'), makeLayer('Ingredient B'), makeLayer('Ingredient C')]
+  };
+
+  function makeLayer(name){
+    return {
+      name, visible:true,
+      amount:12, color:'#ffffff', opacity:0.9, blur:0,
+      img:null, positions:[], seed: Math.floor(Math.random()*1e9),
+      offsetX:0, offsetY:0, rotate:0, // only used by ingredients
+      scale:1, scaleVariation:0.3 // scale controls
+    };
+  }
+
+  // ---------- Repeat lattice ----------
+  function latticeBasis(mode,W,H){
+    if(mode==='straight') return [{x:W,y:0},{x:0,y:H}];
+    if(mode==='half-drop') return [{x:W,y:H/2},{x:0,y:H}];
+    if(mode==='half-brick') return [{x:W,y:0},{x:W/2,y:H}];
+    return [{x:W,y:0},{x:0,y:H}];
+  }
+  function latticeOffsets(mode,W,H){
+    const [a,b] = latticeBasis(mode,W,H); const out=[];
+    for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) out.push({dx:i*a.x+j*b.x, dy:i*a.y+j*b.y});
+    return out;
+  }
+
+  // ---------- RNG ----------
+  function mulberry32(a){ return function(){ var t = a += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; } }
+  function reseed(layer){ layer.seed = Math.floor(Math.random()*1e9); genPositions(layer); render(); }
+  function genPositions(layer){
+    const rnd = mulberry32(layer.seed);
+    const n = Math.max(0, Math.floor(layer.amount));
+    layer.positions = new Array(n).fill(0).map(()=>({ 
+      u:rnd(), 
+      v:rnd(), 
+      rot:(rnd()*360-180), 
+      s: layer.scale + (rnd()*2-1) * layer.scaleVariation 
+    }));
+  }
+
+  // ---------- Tint only opaque (mask by alpha) ----------
+  const tintCache = new WeakMap(); // img -> Map(color, canvas)
+  function getTintMask(img, color){
+    let map = tintCache.get(img); if(!map){ map = new Map(); tintCache.set(img,map); }
+    if(map.has(color)) return map.get(color);
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    const c = document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
+    g.clearRect(0,0,w,h);
+    // Fill with the chosen colour
+    g.fillStyle = color; g.fillRect(0,0,w,h);
+    // Keep only where image has alpha (mask)
+    g.globalCompositeOperation = 'destination-in';
+    g.drawImage(img,0,0,w,h);
+    g.globalCompositeOperation = 'source-over';
+    map.set(color,c); return c;
+  }
+
+  function drawTintedImage(g, img, x, y, drawW, drawH, rotDeg, color, opacity, blurPx){
+    g.save();
+    g.translate(x,y); g.rotate(rotDeg*Math.PI/180);
+    g.filter = blurPx>0 ? `blur(${blurPx}px)` : 'none';
+
+    // 1) Base image with layer opacity
+    g.globalAlpha = opacity; g.globalCompositeOperation='source-over';
+    g.drawImage(img, -drawW/2, -drawH/2, drawW, drawH);
+
+    // 2) Colour overlay only on opaque pixels (multiply to preserve shading)
+    const tint = getTintMask(img, color);
+    g.globalAlpha = opacity; g.globalCompositeOperation='multiply';
+    g.drawImage(tint, -drawW/2, -drawH/2, drawW, drawH);
+
+    g.globalAlpha=1; g.globalCompositeOperation='source-over'; g.filter='none';
+    g.restore();
+  }
+
+  function drawSpriteWrapped(g, mode, W, H, x, y, rot, s, img, color, opacity, blur){
+    const SZ = Math.min(W,H) * 0.22 * s;
+    const offs = latticeOffsets(mode,W,H);
+    offs.forEach(({dx,dy})=>{
+      g.save(); g.beginPath(); g.rect(0,0,W,H); g.clip(); g.translate(dx,dy);
+      if(mode==='mirror'){
+        const mx = (dx!==0) ? -1 : 1; const my = (dy!==0) ? -1 : 1;
+        g.translate(mx===-1? W : 0, my===-1? H : 0); g.scale(mx,my);
+      }
+      drawTintedImage(g, img, x, y, SZ, SZ, rot, color, opacity, blur);
+      g.restore();
+    });
+  }
+
+  // ---------- Fallback sprite (no image uploaded) ----------
+  function drawFallbackShape(g, x, y, size, rotDeg, color, opacity, blurPx, kind){
+    const w = size, h = size;
+    g.save();
+    g.translate(x,y); g.rotate(rotDeg*Math.PI/180);
+    g.filter = blurPx>0 ? `blur(${blurPx}px)` : 'none';
+    g.globalAlpha = opacity;
+    g.fillStyle = color;
+    g.beginPath();
+    if(kind==='grain'){
+      // rice grain: rotated capsule
+      const rw = w*0.75, rh = h*0.35, r = rh/2;
+      const hw = rw/2, hh = rh/2;
+      g.moveTo(-hw+r,-hh);
+      g.arc(-hw+r,0,r,-Math.PI/2,Math.PI/2);
+      g.lineTo(hw-r,hh);
+      g.arc(hw-r,0,r,Math.PI/2,-Math.PI/2);
+      g.closePath();
+    }else if(kind==='chunk'){
+      // ingredient chunk: rounded rect
+      const rw = w*0.7, rh = h*0.5, r = Math.min(rw,rh)*0.2; const x0=-rw/2, y0=-rh/2, x1=rw/2, y1=rh/2;
+      g.moveTo(x0+r,y0);
+      g.arcTo(x1,y0,x1,y0+r,r);
+      g.arcTo(x1,y1,x1-r,y1,r);
+      g.arcTo(x0,y1,x0,y1-r,r);
+      g.arcTo(x0,y0,x0+r,y0,r);
+      g.closePath();
+    }else{
+      // default: circle
+      g.arc(0,0,Math.min(w,h)/2,0,Math.PI*2);
+    }
+    g.fill();
+    g.globalAlpha = 1; g.filter='none';
+    g.restore();
+  }
+
+  function drawFallbackWrapped(g, mode, W, H, x, y, rot, s, color, opacity, blur, kind){
+    const SZ = Math.min(W,H) * 0.22 * s;
+    const offs = latticeOffsets(mode,W,H);
+    offs.forEach(({dx,dy})=>{
+      g.save(); g.beginPath(); g.rect(0,0,W,H); g.clip(); g.translate(dx,dy);
+      if(mode==='mirror'){
+        const mx = (dx!==0) ? -1 : 1; const my = (dy!==0) ? -1 : 1;
+        g.translate(mx===-1? W : 0, my===-1? H : 0); g.scale(mx,my);
+      }
+      drawFallbackShape(g, x, y, SZ, rot, color, opacity, blur, kind);
+      g.restore();
+    });
+  }
+
+  // ---------- Base tile render ----------
+  function renderBaseTile(){
+    const base = document.createElement('canvas'); base.width=state.W; base.height=state.H; const b=base.getContext('2d');
+    b.fillStyle=state.baseColor; b.fillRect(0,0,state.W,state.H);
+
+    const drawLayer = (L, allowGlobalOffset)=>{
+      if(!L.visible) return;
+      L.positions.forEach(p=>{
+        let x = p.u*state.W, y = p.v*state.H, rot = p.rot;
+        if(allowGlobalOffset){ x += L.offsetX/100*state.W; y += L.offsetY/100*state.H; rot += L.rotate; }
+        if(L.img){
+          drawSpriteWrapped(b, state.repeat, state.W, state.H, x, y, rot, p.s, L.img, L.color, L.opacity, L.blur);
+        }else{
+          const kind = (L.name && L.name.toLowerCase().includes('staple')) ? 'grain' : 'chunk';
+          drawFallbackWrapped(b, state.repeat, state.W, state.H, x, y, rot, p.s, L.color, L.opacity, L.blur, kind);
+        }
+      });
+    };
+
+    drawLayer(state.staple, false);
+    state.ingredients.forEach(L=> drawLayer(L, true));
+    return base;
+  }
+
+  // ---------- Heat (global) ----------
+  function applyHeat(base){
+    const out = document.createElement('canvas'); out.width=base.width; out.height=base.height; const g=out.getContext('2d');
+    if(state.heat==='low'){ g.drawImage(base,0,0); return out; }
+    if(state.heat==='med'){
+      g.filter='saturate(1.06) contrast(1.06)'; g.drawImage(base,0,0); g.filter='none';
+      g.globalCompositeOperation='multiply'; g.globalAlpha=0.12; g.fillStyle='#f2e6d2'; g.fillRect(0,0,out.width,out.height);
+      g.globalAlpha=1; g.globalCompositeOperation='source-over'; return out;
+    }
+    g.filter='saturate(1.12) contrast(1.12)'; g.drawImage(base,0,0); g.filter='none';
+    g.globalCompositeOperation='overlay'; g.globalAlpha=0.10; g.fillStyle='#ffe8c2'; g.fillRect(0,0,out.width,out.height);
+    g.globalCompositeOperation='multiply'; g.globalAlpha=0.08; g.fillStyle='#0a0a0a'; g.fillRect(0,0,out.width,out.height);
+    g.globalAlpha=1; g.globalCompositeOperation='source-over'; return out;
+  }
+
+  // ---------- Preview tiling ----------
+  function render(){
+    const scale = +$('#previewScale').value; const W=state.W,H=state.H;
+    const base = renderBaseTile(); const cooked = applyHeat(base);
+
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,$('#preview').width,$('#preview').height); ctx.scale(scale,scale);
+
+    function drawCell(g, img, ox, oy){
+      g.save(); g.translate(ox,oy);
+      if(state.repeat==='straight'){
+        g.drawImage(img,0,0);
+      }else if(state.repeat==='half-drop'){
+        g.drawImage(img,0,0); g.drawImage(img,0,H); g.drawImage(img,-W/2,H/2); g.drawImage(img, W/2,H/2); g.drawImage(img,-W/2,H+H/2); g.drawImage(img, W/2,H+H/2);
+      }else if(state.repeat==='half-brick'){
+        g.drawImage(img,0,0); g.drawImage(img,W,0); g.drawImage(img, W/2,-H/2); g.drawImage(img, W/2, H/2); g.drawImage(img,-W/2,-H/2); g.drawImage(img,-W/2, H/2);
+      }else if(state.repeat==='mirror'){
+        g.drawImage(img,0,0);
+        g.save(); g.translate(W,0); g.scale(-1,1); g.drawImage(img,0,0); g.restore();
+        g.save(); g.translate(0,H); g.scale(1,-1); g.drawImage(img,0,0); g.restore();
+        g.save(); g.translate(W,H); g.scale(-1,-1); g.drawImage(img,0,0); g.restore();
+      }
+      g.restore();
+    }
+
+    if(state.show3x3){
+      const cells=3; for(let r=0;r<cells;r++) for(let c=0;c<cells;c++) drawCell(ctx,cooked,c*W,r*H);
+      ctx.save(); ctx.strokeStyle='rgba(17,24,39,0.35)'; ctx.lineWidth=1; ctx.strokeRect(0.5,0.5,W-1,H-1); ctx.restore();
+    }else{
+      drawCell(ctx,cooked,0,0);
+    }
+
+    // HUD overlay (fixed to screen, not scaled)
+    if(state.game && state.game.playing){
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.fillStyle = 'rgba(17,24,39,0.8)';
+      ctx.font = '12px ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica Neue, Arial';
+      const recipe = state.game.recipe;
+      const hudLines = [
+        `Recipe: Rice ${recipe.staple}, A ${recipe.ing[0]}, B ${recipe.ing[1]}, C ${recipe.ing[2]}`,
+        `Heat: ${recipe.heat.toUpperCase()}   Time: ${state.game.timeLeft}s   Score: ${state.game.score}`
+      ];
+      ctx.fillText(hudLines[0], 16, 24);
+      ctx.fillText(hudLines[1], 16, 42);
+      ctx.restore();
+    }
+  }
+
+  // ---------- Export minimal repeat ----------
+  function exportPNG(){
+    const W=state.W,H=state.H, mode=state.repeat; let outW=W,outH=H;
+    if(mode==='half-drop'){ outW=W; outH=H*2; }
+    if(mode==='half-brick'){ outW=W*2; outH=H; }
+    if(mode==='mirror'){ outW=W*2; outH=H*2; }
+
+    const base = renderBaseTile(); const cooked = applyHeat(base);
+    const out = document.createElement('canvas'); out.width=outW; out.height=outH; const o=out.getContext('2d');
+    o.fillStyle=state.baseColor; o.fillRect(0,0,outW,outH);
+
+    if(mode==='straight') o.drawImage(cooked,0,0);
+    else if(mode==='half-drop'){ o.drawImage(cooked,0,0); o.drawImage(cooked,0,H); o.drawImage(cooked, W/2, H/2); }
+    else if(mode==='half-brick'){ o.drawImage(cooked,0,0); o.drawImage(cooked,W,0); o.drawImage(cooked, W/2, H/2); }
+    else if(mode==='mirror'){
+      o.drawImage(cooked,0,0);
+      o.save(); o.translate(W,0); o.scale(-1,1); o.drawImage(cooked,0,0); o.restore();
+      o.save(); o.translate(0,H); o.scale(1,-1); o.drawImage(cooked,0,0); o.restore();
+      o.save(); o.translate(W,H); o.scale(-1,-1); o.drawImage(cooked,0,0); o.restore();
+    }
+
+    const a=document.createElement('a'); a.download=`rice_white_${mode}_${outW}x${outH}.png`; a.href=out.toDataURL('image/png'); a.click();
+  }
+
+  // ---------- UI helpers ----------
+  function loadImageFromInput(input, onload){
+    const f = input.files && input.files[0]; if(!f) return;
+    const url = URL.createObjectURL(f); const img = new Image();
+    img.onload=()=>{ URL.revokeObjectURL(url); onload(img); };
+    img.src=url;
+  }
+
+  // repeat controls
+  $('#tileSize').addEventListener('input',()=>{ const v=+$('#tileSize').value; state.W=v; state.H=v; $('#tileLabel').textContent=`${v}×${v}`; render(); });
+  $('#repeatMode').addEventListener('input',()=>{ state.repeat=$('#repeatMode').value; render(); });
+  $('#previewScale').addEventListener('input', render);
+  $('#show3x3').addEventListener('input', e=>{ state.show3x3=e.target.checked; render(); });
+  $('#exportBtn').addEventListener('click', exportPNG);
+  $('#randomizeAll').addEventListener('click', ()=>{ reseed(state.staple); state.ingredients.forEach(reseed); });
+
+  // base color bindings
+  $('#baseColor').addEventListener('input', e=>{ 
+    state.baseColor=e.target.value; 
+    $('#baseColorPreview').style.backgroundColor=e.target.value;
+    render(); 
+  });
+
+  // staple bindings
+  $('#stapleImg').addEventListener('change', e=>{ loadImageFromInput(e.target,(img)=>{ state.staple.img=img; genPositions(state.staple); render(); }); });
+  $('#stapleAmt').addEventListener('input', e=>{ state.staple.amount=+e.target.value; genPositions(state.staple); render(); });
+  $('#stapleColor').addEventListener('input', e=>{ state.staple.color=e.target.value; render(); });
+  $('#stapleOpacity').addEventListener('input', e=>{ state.staple.opacity=+e.target.value; render(); });
+  $('#stapleBlur').addEventListener('input', e=>{ state.staple.blur=+e.target.value; render(); });
+  $('#stapleScale').addEventListener('input', e=>{ state.staple.scale=+e.target.value; genPositions(state.staple); render(); });
+  $('#stapleScaleVar').addEventListener('input', e=>{ state.staple.scaleVariation=+e.target.value; genPositions(state.staple); render(); });
+  $('#stapleVisible').addEventListener('input', e=>{ state.staple.visible=e.target.checked; render(); });
+  $('#stapleShuffle').addEventListener('click', ()=> reseed(state.staple));
+
+  // ingredients UI (dropdowns)
+  function addIngredientUI(idx){
+    const L = state.ingredients[idx];
+    const det = document.createElement('details'); det.className='layer'; det.open=false;
+    det.innerHTML = `
+      <summary>🥕 Ingredient ${String.fromCharCode(65+idx)} <small class=\"cn\">食材${String.fromCharCode(65+idx)}<\/small><\/summary>
+      <div class=\"row\" style=\"margin-top:8px;\">\n        <div>\n          <label>Upload image <small class=cn>上传图片</small></label>\n          <input type=\"file\" accept=\"image/*\" />\n        </div>\n        <div>\n          <label>Amount <small class=cn>数量</small></label>\n          <input type=\"range\" min=\"0\" max=\"120\" step=\"1\" value=\"${L.amount}\" />\n        </div>\n      </div>\n      <div class=\"row3\">\n        <div>\n          <label>Colour <small class=cn>颜色</small></label>\n          <input type=\"color\" value=\"#${Math.floor(Math.random()*0xffffff).toString(16).padStart(6,'0')}\" />\n        </div>\n        <div>\n          <label>Opacity <small class=cn>不透明度</small></label>\n          <input type=\"range\" min=\"0\" max=\"1\" step=\"0.01\" value=\"${L.opacity}\" />\n        </div>\n        <div>\n          <label>Blur (px) <small class=cn>模糊</small></label>\n          <input type=\"range\" min=\"0\" max=\"12\" step=\"1\" value=\"${L.blur}\" />\n        </div>\n      </div>\n      <div class=\"row3\">\n        <div>\n          <label>Offset X (%) <small class=cn>位置X偏移</small></label>\n          <input type=\"range\" min=\"-100\" max=\"100\" step=\"1\" value=\"${L.offsetX}\" />\n        </div>\n        <div>\n          <label>Offset Y (%) <small class=cn>位置Y偏移</small></label>\n          <input type=\"range\" min=\"-100\" max=\"100\" step=\"1\" value=\"${L.offsetY}\" />\n        </div>\n        <div>\n          <label>Rotate (°) <small class=cn>整体旋转</small></label>\n          <input type=\"range\" min=\"-180\" max=\"180\" step=\"1\" value=\"${L.rotate}\" />\n        </div>\n      </div>\n      <div class=\"row\">
+        <div>
+          <label>Scale <small class=cn>缩放</small></label>
+          <input type=\"range\" min=\"0.1\" max=\"3\" step=\"0.05\" value=\"${L.scale}\" />
+        </div>
+        <div>
+          <label>Scale Variation <small class=cn>缩放变化</small></label>
+          <input type=\"range\" min=\"0\" max=\"1\" step=\"0.05\" value=\"${L.scaleVariation}\" />
+        </div>
+      </div>
+      <div class=\"row\">\n        <button class=\"btn ghost\">🔄 Reseed <small class=cn>重排</small></button>\n        <label><input type=\"checkbox\" ${L.visible?'checked':''}/> 👁️ Visible <small class=cn>可见</small></label>\n      </div>`;
+
+    const file = det.querySelector('input[type=file]');
+    const ranges = det.querySelectorAll('input[type=range]');
+    const amt = ranges[0];
+    const col = det.querySelector('input[type=color]');
+    const opa = ranges[1], blu = ranges[2], offx = ranges[3], offy = ranges[4], rot = ranges[5];
+    const scale = ranges[6], scaleVar = ranges[7];
+    const reseedBtn = det.querySelector('.btn.ghost');
+    const vis = det.querySelector('input[type=checkbox]');
+
+    file.addEventListener('change', e=>{ loadImageFromInput(e.target,(img)=>{ L.img=img; genPositions(L); render(); }); });
+    amt.addEventListener('input', e=>{ L.amount=+e.target.value; genPositions(L); render(); });
+    col.addEventListener('input', e=>{ L.color=e.target.value; render(); });
+    opa.addEventListener('input', e=>{ L.opacity=+e.target.value; render(); });
+    blu.addEventListener('input', e=>{ L.blur=+e.target.value; render(); });
+    offx.addEventListener('input', e=>{ L.offsetX=+e.target.value; render(); });
+    offy.addEventListener('input', e=>{ L.offsetY=+e.target.value; render(); });
+    rot.addEventListener('input', e=>{ L.rotate=+e.target.value; render(); });
+    scale.addEventListener('input', e=>{ L.scale=+e.target.value; genPositions(L); render(); });
+    scaleVar.addEventListener('input', e=>{ L.scaleVariation=+e.target.value; genPositions(L); render(); });
+    reseedBtn.addEventListener('click', ()=> reseed(L));
+    vis.addEventListener('input', e=>{ L.visible=e.target.checked; render(); });
+
+    $('#ingredients').appendChild(det);
+  }
+  addIngredientUI(0); addIngredientUI(1); addIngredientUI(2);
+
+  // Heat buttons
+  $$('#controls [data-heat]').forEach(btn=> btn.addEventListener('click', ()=>{ state.heat = btn.getAttribute('data-heat'); render(); }));
+
+  // ---------- Mini Game ----------
+  state.game = { playing:false, timeLeft:60, score:0, recipe:null, timerId:null };
+
+  function randomInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+  function generateRecipe(){
+    const staple = randomInt(8,20);
+    const ing = [randomInt(0,12), randomInt(0,10), randomInt(0,8)];
+    const heatOpts = ['low','med','high'];
+    const heat = heatOpts[randomInt(0,2)];
+    return { staple, ing, heat };
+  }
+
+  function updateGameUI(){
+    $('#gameTimer').textContent = state.game.playing ? `${state.game.timeLeft}` : '--';
+    $('#gameScore').textContent = `${state.game.score}`;
+    if(state.game.recipe){
+      const r = state.game.recipe;
+      $('#gameInfo').textContent = `菜谱：米饭${r.staple}，食材A ${r.ing[0]}，B ${r.ing[1]}，C ${r.ing[2]}；火候 ${r.heat.toUpperCase()}`;
+    }
+    $('#gameCook').disabled = !state.game.playing;
+  }
+
+  function startGame(){
+    if(state.game.timerId){ clearInterval(state.game.timerId); }
+    state.game.playing = true; state.game.timeLeft = 45; state.game.recipe = generateRecipe();
+    updateGameUI(); render();
+    state.game.timerId = setInterval(()=>{
+      state.game.timeLeft -= 1; updateGameUI(); render();
+      if(state.game.timeLeft <= 0){
+        cookNow();
+      }
+    }, 1000);
+  }
+
+  function accuracyScore(target, actual){
+    const diff = Math.abs(target-actual);
+    const tol = Math.max(1, Math.round(target*0.1));
+    if(diff===0) return 1;
+    if(diff<=tol) return 0.7;
+    if(diff<=tol*2) return 0.4;
+    return 0;
+  }
+
+  function cookNow(){
+    if(!state.game.playing) return;
+    clearInterval(state.game.timerId); state.game.timerId=null;
+    const r = state.game.recipe;
+    const sStaple = state.staple.amount;
+    const sIngs = state.ingredients.map(l=> l.amount);
+    const sHeat = state.heat;
+
+    let score = 0;
+    score += accuracyScore(r.staple, sStaple) * 40;
+    score += accuracyScore(r.ing[0], sIngs[0]) * 20;
+    score += accuracyScore(r.ing[1], sIngs[1]) * 20;
+    score += accuracyScore(r.ing[2], sIngs[2]) * 20;
+    if(sHeat === r.heat) score += 10; else if((r.heat==='med' && sHeat!=='med') || (r.heat!=='med' && sHeat==='med')) score += 4;
+
+    const timeBonus = Math.max(0, state.game.timeLeft) * 0.5;
+    score = Math.round(score + timeBonus);
+
+    state.game.score += score;
+    $('#gameInfo').textContent = `完成！得分 +${score}（总分 ${state.game.score}）。新菜谱已生成。`;
+
+    // next round
+    state.game.recipe = generateRecipe();
+    state.game.timeLeft = 45;
+    updateGameUI(); render();
+    state.game.timerId = setInterval(()=>{
+      state.game.timeLeft -= 1; updateGameUI(); render();
+      if(state.game.timeLeft <= 0){ cookNow(); }
+    }, 1000);
+  }
+
+  $('#gameStart').addEventListener('click', startGame);
+  $('#gameCook').addEventListener('click', cookNow);
+
+  // Init
+  genPositions(state.staple); state.ingredients.forEach(genPositions);
+  $('#baseColorPreview').style.backgroundColor = state.baseColor;
+  render();
+})();
+</script>
+</body>
+</html>
